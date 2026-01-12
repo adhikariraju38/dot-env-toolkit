@@ -1,5 +1,11 @@
 # dev-env-toolkit
 
+[![npm version](https://img.shields.io/npm/v/dev-env-toolkit.svg)](https://www.npmjs.com/package/dev-env-toolkit)
+[![npm downloads](https://img.shields.io/npm/dm/dev-env-toolkit.svg)](https://www.npmjs.com/package/dev-env-toolkit)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg)](https://www.typescriptlang.org/)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-green.svg)](https://www.npmjs.com/package/dev-env-toolkit)
+
 > Type-safe environment variables for Node.js and TypeScript
 
 A zero-dependency, TypeScript-first toolkit for managing environment variables with full type inference, validation, and helpful error messages.

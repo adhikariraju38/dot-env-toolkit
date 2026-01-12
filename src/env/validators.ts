@@ -8,6 +8,13 @@ import type {
 } from './types.js';
 import { EnvParseError } from '../utils/errors.js';
 
+// Static lookup sets for boolean parsing (shared across all instances)
+const TRUE_VALUES = new Set(['true', '1', 'yes', 'on']);
+const FALSE_VALUES = new Set(['false', '0', 'no', 'off']);
+
+// Sentinel symbol for optional missing values
+const OPTIONAL_MISSING = Symbol('optional');
+
 /**
  * Base validator class with common functionality
  */
@@ -32,13 +39,13 @@ abstract class BaseValidator<T> implements Validator<T> {
 
   protected abstract clone(): BaseValidator<T>;
 
-  protected getRequired(value: string | undefined, key: string): string {
+  protected getRequired(value: string | undefined, key: string): string | symbol {
     if (value === undefined || value === '') {
       if (this._default !== undefined) {
         throw new DefaultValueUsed(this._default);
       }
       if (this._optional) {
-        throw new OptionalValueMissing();
+        return OPTIONAL_MISSING;
       }
       throw new EnvParseError(key, 'Required environment variable is missing');
     }
@@ -46,12 +53,10 @@ abstract class BaseValidator<T> implements Validator<T> {
   }
 }
 
-// Sentinel classes for control flow
+// Sentinel class for default value (carries the value)
 class DefaultValueUsed<T> {
-  constructor(public value: T) {}
+  constructor(public readonly value: T) {}
 }
-
-class OptionalValueMissing {}
 
 /**
  * String validator implementation
@@ -62,15 +67,15 @@ class StringValidatorImpl extends BaseValidator<string> implements StringValidat
   parse(value: string | undefined, key: string): string {
     try {
       const str = this.getRequired(value, key);
+      if (str === OPTIONAL_MISSING) return undefined as unknown as string;
 
       for (const constraint of this.constraints) {
-        constraint(str, key);
+        constraint(str as string, key);
       }
 
-      return str;
+      return str as string;
     } catch (e) {
       if (e instanceof DefaultValueUsed) return e.value as string;
-      if (e instanceof OptionalValueMissing) return undefined as unknown as string;
       throw e;
     }
   }
@@ -158,10 +163,11 @@ class NumberValidatorImpl extends BaseValidator<number> implements NumberValidat
   parse(value: string | undefined, key: string): number {
     try {
       const str = this.getRequired(value, key);
-      const num = Number(str);
+      if (str === OPTIONAL_MISSING) return undefined as unknown as number;
 
+      const num = Number(str);
       if (isNaN(num)) {
-        throw new EnvParseError(key, 'Invalid number format', str);
+        throw new EnvParseError(key, 'Invalid number format', str as string);
       }
 
       for (const constraint of this.constraints) {
@@ -171,7 +177,6 @@ class NumberValidatorImpl extends BaseValidator<number> implements NumberValidat
       return num;
     } catch (e) {
       if (e instanceof DefaultValueUsed) return e.value as number;
-      if (e instanceof OptionalValueMissing) return undefined as unknown as number;
       throw e;
     }
   }
@@ -241,24 +246,22 @@ class NumberValidatorImpl extends BaseValidator<number> implements NumberValidat
  * Boolean validator implementation
  */
 class BooleanValidatorImpl extends BaseValidator<boolean> implements BooleanValidator {
-  private readonly trueValues = new Set(['true', '1', 'yes', 'on']);
-  private readonly falseValues = new Set(['false', '0', 'no', 'off']);
-
   parse(value: string | undefined, key: string): boolean {
     try {
-      const str = this.getRequired(value, key).toLowerCase();
+      const str = this.getRequired(value, key);
+      if (str === OPTIONAL_MISSING) return undefined as unknown as boolean;
 
-      if (this.trueValues.has(str)) return true;
-      if (this.falseValues.has(str)) return false;
+      const lower = (str as string).toLowerCase();
+      if (TRUE_VALUES.has(lower)) return true;
+      if (FALSE_VALUES.has(lower)) return false;
 
       throw new EnvParseError(
         key,
         'Invalid boolean value. Expected: true, false, 1, 0, yes, no, on, off',
-        str
+        lower
       );
     } catch (e) {
       if (e instanceof DefaultValueUsed) return e.value as boolean;
-      if (e instanceof OptionalValueMissing) return undefined as unknown as boolean;
       throw e;
     }
   }
@@ -285,19 +288,19 @@ class EnumValidatorImpl<T extends string>
   parse(value: string | undefined, key: string): T {
     try {
       const str = this.getRequired(value, key);
+      if (str === OPTIONAL_MISSING) return undefined as unknown as T;
 
       if (!this.values.includes(str as T)) {
         throw new EnvParseError(
           key,
           `Invalid enum value. Expected one of: ${this.values.join(', ')}`,
-          str
+          str as string
         );
       }
 
       return str as T;
     } catch (e) {
       if (e instanceof DefaultValueUsed) return e.value as T;
-      if (e instanceof OptionalValueMissing) return undefined as unknown as T;
       throw e;
     }
   }
@@ -320,7 +323,9 @@ class ArrayValidatorImpl extends BaseValidator<string[]> implements ArrayValidat
   parse(value: string | undefined, key: string): string[] {
     try {
       const str = this.getRequired(value, key);
-      const arr = str
+      if (str === OPTIONAL_MISSING) return undefined as unknown as string[];
+
+      const arr = (str as string)
         .split(this.sep)
         .map((s) => s.trim())
         .filter((s) => s.length > 0);
@@ -332,7 +337,6 @@ class ArrayValidatorImpl extends BaseValidator<string[]> implements ArrayValidat
       return arr;
     } catch (e) {
       if (e instanceof DefaultValueUsed) return e.value as string[];
-      if (e instanceof OptionalValueMissing) return undefined as unknown as string[];
       throw e;
     }
   }
