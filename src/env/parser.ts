@@ -1,17 +1,29 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+/**
+ * Get Node.js modules (fs and path) with lazy loading
+ * Throws an error if called in browser environment
+ */
+function getNodeModules() {
+  if (typeof (globalThis as { window?: unknown }).window !== 'undefined') {
+    throw new Error('env.load() and env.parse() are only available in Node.js environments');
+  }
+  // Dynamic require for Node.js only
+  const fs = require('node:fs') as typeof import('node:fs');
+  const path = require('node:path') as typeof import('node:path');
+  return { fs, path };
+}
 
 /**
  * Parse a .env file and return key-value pairs
  */
 export function parseEnvFile(filePath: string): Record<string, string> {
-  const absolutePath = resolve(process.cwd(), filePath);
+  const { fs, path } = getNodeModules();
+  const absolutePath = path.resolve(process.cwd(), filePath);
 
-  if (!existsSync(absolutePath)) {
+  if (!fs.existsSync(absolutePath)) {
     return {};
   }
 
-  const content = readFileSync(absolutePath, 'utf-8');
+  const content = fs.readFileSync(absolutePath, 'utf-8');
   return parseEnvContent(content);
 }
 

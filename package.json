@@ -1,6 +1,6 @@
 {
   "name": "dev-env-toolkit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Type-safe environment variables, config management, and debugging utilities for Node.js and TypeScript",
   "author": {
     "name": "Raju Kumar Yadav",
